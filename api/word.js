@@ -1,8 +1,10 @@
+const VALID_CATEGORIES = ['Movies', 'Food', 'Sports', 'Geography', 'Music', 'Science'];
+
 export default async function handler(req, res) {
     const { category } = req.query;
 
-    if (!category) {
-        return res.status(400).json({ error: 'Category is required' });
+    if (!category || !VALID_CATEGORIES.includes(category)) {
+        return res.status(400).json({ error: 'Invalid or missing category' });
     }
 
     try {
@@ -13,7 +15,7 @@ export default async function handler(req, res) {
                 'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
             },
             body: JSON.stringify({
-                model: 'gpt-3.5-turbo',
+                model: 'gpt-4o-mini',
                 messages: [
                     {
                         role: 'system',
@@ -40,16 +42,16 @@ Return ONLY this JSON:
             }),
         });
 
-        if (!response.ok) throw new Error('OpenAI error');
+        if (!response.ok) throw new Error(`OpenAI error: ${response.status}`);
 
         const data    = await response.json();
         const content = data.choices[0].message.content.trim();
-        const parsed  = JSON.parse(content);
+        const cleaned = content.replace(/```json|```/g, '').trim();
+        const parsed  = JSON.parse(cleaned);
 
-        // Sanitize
         parsed.word = parsed.word.toUpperCase().replace(/[^A-Z]/g, '');
 
-        if (!parsed.word || parsed.word.length < 4) {
+        if (!parsed.word || parsed.word.length < 4 || parsed.word.length > 11) {
             throw new Error('Invalid word returned');
         }
 
@@ -59,7 +61,7 @@ Return ONLY this JSON:
         });
 
     } catch (err) {
-        console.error(err);
+        console.error('[WordSpy API]', err.message);
         return res.status(500).json({ error: 'Failed to generate word' });
     }
 }
